@@ -4,26 +4,30 @@
   const stage = document.querySelector('.opening__stage');
   const photo = document.querySelector('.opening__photo');
   const copy = document.querySelector('.opening__copy');
-  const shade = document.querySelector('.opening__shade');
   const next = document.querySelector('.opening__next');
   const foot = document.querySelector('.opening__foot');
   const clamp = n => Math.max(0, Math.min(1, n));
   let scheduled = false;
+  let start = [0, 0, 0, 0];
+  function measure() {
+    const style = getComputedStyle(opening);
+    start = ['top', 'right', 'bottom', 'left'].map(side => parseFloat(style.getPropertyValue(`--photo-${side}`)) || 0);
+    update();
+  }
   function render() {
     scheduled = false;
     if (reduced.matches) return;
     const p = clamp(-opening.getBoundingClientRect().top / (opening.offsetHeight - innerHeight));
     const ease = p * p * (3 - 2 * p);
-    const narrow = innerWidth < 768;
-    const initialLeft = narrow ? 0 : 23;
-    photo.style.inset = `${ease * 16}% ${ease * 5}% ${ease * 15}% ${initialLeft + ease * (60 - initialLeft)}%`;
+    // Từ khung ảnh ban đầu (đặt trong CSS) thu về khung nhỏ bên phải.
+    const end = innerWidth < 768 ? [20, 5, 40, 60] : [16, 5, 15, 60];
+    photo.style.inset = end.map((to, i) => `${start[i] + ease * (to - start[i])}%`).join(' ');
     photo.style.borderRadius = `${ease * 55}px`;
     photo.style.transform = `scale(${1 + .08 * Math.sin(p * Math.PI)})`;
     copy.style.opacity = 1 - clamp(p * 2.8);
     copy.style.transform = `translateY(${-p * 110}px)`;
     stage.style.setProperty('--dusk', 1 - clamp(p / .5));
-    photo.style.setProperty('--edge', `${30 * (1 - clamp(p / .5))}%`);
-    shade.style.opacity = 1 - ease;
+    photo.style.setProperty('--veil', 1 - ease);
     next.style.opacity = clamp((p - .36) / .42);
     next.style.transform = `translateY(${(1 - ease) * 50}px)`;
     foot.style.opacity = 1 - clamp(p * 3);
@@ -34,14 +38,14 @@
   function configure() {
     document.documentElement.classList.toggle('motion', !reduced.matches);
     if (reduced.matches) {
-      [stage, photo, copy, shade, next, foot].forEach(el => el.removeAttribute('style'));
+      [stage, photo, copy, next, foot].forEach(el => el.removeAttribute('style'));
       foot.inert = false;
       document.querySelectorAll('.waiting').forEach(el => el.classList.remove('waiting'));
-    } else update();
+    } else measure();
   }
   configure();
   addEventListener('scroll', update, { passive: true });
-  addEventListener('resize', update, { passive: true });
+  addEventListener('resize', measure, { passive: true });
   reduced.addEventListener('change', configure);
   const observer = new IntersectionObserver(entries => {
     entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.remove('waiting'); observer.unobserve(entry.target); } });
